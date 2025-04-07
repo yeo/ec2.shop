@@ -22,8 +22,8 @@ begin
 
     case
     when instance_type.start_with?("p5")
-      gpu_count = columns[2].text&.strip.split(" ").first.to_i
-      gpu_type = "NVIDIA H100"
+      gpu_count = columns[1].text&.strip.split(" ").first.to_i
+      gpu_type = "NVIDIA #{columns[1].text&.strip.split(" ").last.strip}"
       gpu_memory = columns[4].text&.strip.split(" ", 2).first.to_i
       gpu_memory_unit = columns[4].text&.strip.split(" ", 2).last
     when instance_type.start_with?("p4")

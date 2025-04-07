@@ -1,19 +1,19 @@
 {
   "p5.48xlarge": {
-    "core": 192,
+    "core": 8,
     "type": "NVIDIA H100",
     "mem": 640,
     "mem_unit": "GB HBM3"
   },
   "p5e.48xlarge": {
-    "core": 192,
-    "type": "NVIDIA H100",
+    "core": 8,
+    "type": "NVIDIA H200",
     "mem": 1128,
     "mem_unit": "GB HBM3"
   },
   "p5en.48xlarge": {
-    "core": 192,
-    "type": "NVIDIA H100",
+    "core": 8,
+    "type": "NVIDIA H200",
     "mem": 1128,
     "mem_unit": "GB HBM3"
   },
