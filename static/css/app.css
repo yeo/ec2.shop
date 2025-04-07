@@ -1,5 +1,6 @@
 :root {
   --font-gpu: 0.8rem;
+  --font-storage: 0.85rem;
   --font-base: 1rem;
 }
 
@@ -215,14 +216,15 @@ td.gridjs-td {
   font-size: 0.9rem;
 }
 
-.gridjs-tr:nth-child(even) td.gridjs-td {
+.gridjs-tr:nth-child(2n) td.gridjs-td {
   background-color: #fff;
 }
 
-.gridjs-tr:nth-child(odd) td.gridjs-td {
+.gridjs-tr:nth-child(2n+1) td.gridjs-td {
   --tw-bg-opacity : 1;
-  background-color: rgb(249 250 251 / var(--tw-bg-opacity))
+  background-color: rgb(249 250 251 / var(--tw-bg-opacity));
 }
+
 
 td.gridjs-td:first-child {
   border-left: none;
@@ -377,5 +379,9 @@ th.gridjs-th:last-child {
 
 .gridjs-tr td[data-column-id="family"], .gridjs-tr td[data-column-id="gpuMem"] {
   font-size: var(--font-gpu);
-  background-color: oklch(82.8% .111 230.318);
 }
+
+.gridjs-tr td[data-column-id="storage"], .gridjs-tr td[data-column-id="network"] {
+  font-size: var(--font-storage);
+}
+

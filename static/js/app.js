@@ -134,8 +134,8 @@ dataGridOptions.ec2 = {
         price.VCPUS,
         price.Storage,
         price.Network,
-        price.GPU ? `${price.GPU.core} ${price.GPU.type}` : "",
-        price.GPU && price.GPU.mem > 0 ? `${price.GPU.mem} ${price.GPU.mem_unit}` : "",
+        price.GPU && price.GPU.core > 0 ? [price.GPU.core, price.GPU.type] : undefined,
+        price.GPU && price.GPU.mem > 0 ?  [price.GPU.mem, price.GPU.mem_unit]: undefined,
         price.Cost,
         price.MonthlyPrice,
         price.SpotPrice,
@@ -159,11 +159,13 @@ dataGridOptions.ec2 = {
       width: '50px',
       sort: {
         compare: compareFloatFirst,
-      }
+      },
+      formatter: (_, row) => gridjs.html(`<span class="inline-flex items-center rounded-full bg-yellow-100 px-1.5 py-0.5 text-xs font-medium text-yellow-800">${row.cells[1].data}</span>`)
     },
     {
       name: 'vCPUS',
       width: '40px',
+      formatter: (_, row) => gridjs.html(`<span class="inline-flex items-center rounded-md bg-green-100 px-2 py-1 text-xs font-medium text-green-700">${row.cells[2].data}</span>`)
     },
     {
       name: 'Storage',
@@ -185,14 +187,16 @@ dataGridOptions.ec2 = {
           width: '50px',
           sort: {
             compare: compareFloatFirst
-          }
+          },
+          formatter: (_, row) => row.cells[5].data ? gridjs.html(`<span class="inline-flex items-center rounded-md bg-indigo-400/10 px-1.5 py-0.5 text-xs font-medium text-indigo-400 ring-1 ring-indigo-400/30 ring-inset">${row.cells[5].data[0]}</span> ${row.cells[5].data[1]}`) : ""
         },
         {
           width: '40px',
           name: 'GPU Mem',
           sort: {
             compare: compareFloatFirst
-          }
+          },
+          formatter: (_, row) => row.cells[6].data ? gridjs.html(`<span class="inline-flex items-center rounded-md bg-red-400/10 px-2 py-1 text-xs font-medium text-red-400 ring-1 ring-red-400/20 ring-inset">${row.cells[6].data[0]}</span> ${row.cells[6].data[1]}`) : ""
         },
       ]
     },
