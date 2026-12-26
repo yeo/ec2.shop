@@ -3,3 +3,4 @@ k8s
 k8s
 dump
 .DS_Store
+local.mk

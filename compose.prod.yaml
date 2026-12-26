@@ -1,0 +1,38 @@
+# Optional settings, from the environment or an .env file next to this one:
+#   TAG             image tag to run, default latest
+#   BIND_ADDR       host address to publish on, default 127.0.0.1 so that only a
+#                   reverse proxy on the same host can reach it
+#   PORT            host port, default 6001
+#   INDEX_INTERVAL  how often to fetch new instance types and prices, default 24h
+name: ec2shop
+
+services:
+  web:
+    image: yeospace/ec2shop:${TAG:-latest}
+    build: .
+    # The Dockerfile only builds amd64
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      BIND_TO: 0.0.0.0:6001
+      INDEX_INTERVAL: ${INDEX_INTERVAL:-24h}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${PORT:-6001}:6001"
+    volumes:
+      # Seeded from the image on first run, then kept fresh by the indexer
+      - ec2-data:/app/data/ec2
+    healthcheck:
+      # The image has no curl
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6001"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  ec2-data:

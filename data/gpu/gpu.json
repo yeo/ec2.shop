@@ -18,13 +18,13 @@
     "mem_unit": "GB HBM3"
   },
   "p4d.24xlarge": {
-    "core": 96,
+    "core": 8,
     "type": "NVIDIA A100",
     "mem": 320,
     "mem_unit": "GB HBM2"
   },
-  "p4de.24xlarge (In preview)": {
-    "core": 96,
+  "p4de.24xlarge": {
+    "core": 8,
     "type": "NVIDIA A100",
     "mem": 640,
     "mem_unit": "GB HBM2e"

@@ -22,13 +22,14 @@ func LoadPriceJsonManifest(filename string) (*PriceManifest, error) {
 	var priceList PriceManifest
 	priceList.Regions = make(map[string]map[string]*PriceAttribute)
 
+	knownRegions := Regions().ByName
 	for region, value := range _priceList.Regions {
 		if region == "Any" {
 			continue
 		}
 
-		if _, ok := RegionMaps[region]; ok {
-			priceList.Regions[RegionMaps[region].ID] = value
+		if r, ok := knownRegions[region]; ok {
+			priceList.Regions[r.ID] = value
 		}
 	}
 

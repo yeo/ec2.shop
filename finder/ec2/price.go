@@ -44,11 +44,11 @@ func (p *Price) GetAttb(key string) float64 {
 	case "spot":
 		lookup = p.SpotPrice
 	case "gpu", "gpu_core":
-		if maybeGpuData, ok := gpuDetail[p.ID]; ok {
-			return float64(maybeGpuData.Core)
+		if maybeGpuData, ok := gpuFor(p.ID); ok {
+			return maybeGpuData.Core
 		}
 	case "gpu_mem", "gmem":
-		if maybeGpuData, ok := gpuDetail[p.ID]; ok {
+		if maybeGpuData, ok := gpuFor(p.ID); ok {
 			return float64(maybeGpuData.Mem)
 		}
 	}

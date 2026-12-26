@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"html/template"
 	"io"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/yeo/ec2shop/finder"
 	"github.com/yeo/ec2shop/finder/common"
+	"github.com/yeo/ec2shop/indexer"
 )
 
 type Template struct {
@@ -35,7 +37,9 @@ var (
 	e      *echo.Echo
 
 	bindTo string
-	debug  bool
+	// how often to re-index ec2 price from AWS, 0 disables it
+	indexInterval time.Duration
+	debug         bool
 
 	priceFinder *finder.PriceFinder
 )
@@ -47,6 +51,14 @@ func loadEnv() {
 	bindTo = os.Getenv("BIND_TO")
 	if bindTo == "" {
 		bindTo = "127.0.0.1:6001"
+	}
+
+	if v := os.Getenv("INDEX_INTERVAL"); v != "" {
+		var err error
+		if indexInterval, err = time.ParseDuration(v); err != nil || indexInterval < 0 {
+			logger.Error("INDEX_INTERVAL must be a duration such as 24h", "value", v)
+			os.Exit(1)
+		}
 	}
 
 	// Echo instance
@@ -78,9 +90,47 @@ func setupRouter() {
 	e.GET("/:svc/", GetPriceHandler(debug, priceFinder))
 }
 
+const ec2DataDir = "./data/ec2"
+
+// runIndex downloads the latest regions, instance types and prices once
+func runIndex() error {
+	if err := common.LoadRegions(); err != nil {
+		return err
+	}
+	return indexer.New(ec2DataDir).Run(context.Background(), common.Regions())
+}
+
+// keepIndexing refreshes the data right away then on every interval, and swaps it
+// into the running server
+func keepIndexing(p *finder.PriceFinder, interval time.Duration) {
+	for {
+		wait := interval
+		if err := runIndex(); err != nil {
+			logger.Error("index is incomplete, will retry", "error", err)
+			wait = min(interval, time.Hour)
+		}
+		// Even after a partial failure, what was downloaded is usable
+		p.ReloadEC2()
+		time.Sleep(wait)
+	}
+}
+
 func main() {
+	// `ec2shop index` refreshes ./data/ec2 and exits
+	if len(os.Args) > 1 && os.Args[1] == "index" {
+		if err := runIndex(); err != nil {
+			slog.Error("index failed", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	loadEnv()
 	setupRouter()
+
+	if indexInterval > 0 {
+		go keepIndexing(priceFinder, indexInterval)
+	}
 
 	e.Logger.Fatal(e.Start(bindTo))
 }
@@ -126,12 +176,13 @@ func GetPriceHandler(debug bool, p *finder.PriceFinder) func(echo.Context) error
 			return prices.RenderText(c)
 		}
 
+		regions := common.Regions()
 		return c.Render(http.StatusOK, "index.html", map[string]interface{}{
 			"ts":                ts,
 			"priceData":         prices,
 			"currentRegion":     currentRegion,
-			"regions":           common.AvailableRegions,
-			"regionIDToNames":   common.RegionIDToNames,
+			"regions":           regions.IDs,
+			"regionIDToNames":   regions.IDToNames,
 			"svc":               awsSvc,
 			"availableServices": finder.AvailableServices,
 		})

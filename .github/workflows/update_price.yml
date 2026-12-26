@@ -13,13 +13,18 @@ jobs:
     - name: checkout
       uses: actions/checkout@v4
 
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+
     - name: Install dependencies
       run: |
         sudo gem install httpx
 
     - name: Download price
       run: |
-        ruby data/download.rb
+        go run . index
         ruby data/download_es.rb
         ruby data/download_elasticache.rb
         ruby data/download_msk.rb
@@ -34,5 +39,7 @@ jobs:
       run: |
         git config --global user.name 'github-action'
         git config --global user.email 'github-action@users.noreply.github.com'
-        git commit -am "re-fetch data"
+        # new regions come as new files, commit -a alone would miss them
+        git add data
+        git commit -m "re-fetch data"
         git push

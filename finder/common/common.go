@@ -2,21 +2,35 @@ package common
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/ioutil"
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/labstack/echo/v4"
 )
 
-var (
-	RegionMaps       = make(map[string]*Region)
-	RegionIDToNames  = make(map[string]string)
-	AvailableRegions = []string{}
-)
+// RegionSet is an immutable snapshot of the regions AWS currently offers
+type RegionSet struct {
+	ByName    map[string]*Region
+	IDToNames map[string]string
+	// IDs is sorted, US regions first
+	IDs []string
+}
+
+var regions atomic.Pointer[RegionSet]
+
+// Regions returns the last loaded snapshot, it is safe for concurrent use
+func Regions() *RegionSet {
+	if r := regions.Load(); r != nil {
+		return r
+	}
+	return &RegionSet{}
+}
 
 type Region struct {
 	Name      string `json:"name"`
@@ -42,12 +56,13 @@ type Inventory interface {
 
 type PriceByInstanceType[T Inventory] map[string]T
 
-// LoadRegions populate our region <-> name mapping map
+// LoadRegions fetches the region <-> name mapping. It can be called again to pick
+// up new regions; on error the previous snapshot stays.
 func LoadRegions() error {
 	client := &http.Client{
 		Timeout: 30 * time.Second,
 	}
-	resp, err := client.Get(fmt.Sprintf("https://b0.p.awsstatic.com/locations/1.0/aws/current/locations.json?timestamp=%d", time.Now()))
+	resp, err := client.Get(fmt.Sprintf("https://b0.p.awsstatic.com/locations/1.0/aws/current/locations.json?timestamp=%d", time.Now().Unix()))
 	if err != nil {
 		return err
 	}
@@ -65,19 +80,27 @@ func LoadRegions() error {
 		return err
 	}
 
+	if len(regionData) == 0 {
+		return errors.New("region feed is empty")
+	}
+
+	set := &RegionSet{
+		ByName:    make(map[string]*Region),
+		IDToNames: make(map[string]string),
+	}
 	for k, v := range regionData {
-		AvailableRegions = append(AvailableRegions, v.ID)
-		RegionMaps[k] = &Region{
+		set.IDs = append(set.IDs, v.ID)
+		set.ByName[k] = &Region{
 			Name:      v.Name,
 			ID:        v.ID,
 			Type:      v.Type,
 			Label:     v.Label,
 			Continent: v.Continent,
 		}
-		RegionIDToNames[v.ID] = v.Name
+		set.IDToNames[v.ID] = v.Name
 	}
 
-	slices.SortFunc(AvailableRegions, func(r1, r2 string) int {
+	slices.SortFunc(set.IDs, func(r1, r2 string) int {
 		if strings.HasPrefix(r1, "us-") && strings.HasPrefix(r2, "us-") {
 			if r1 < r2 {
 				return -1
@@ -104,5 +127,6 @@ func LoadRegions() error {
 		}
 
 	})
+	regions.Store(set)
 	return nil
 }

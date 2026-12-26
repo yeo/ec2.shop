@@ -7,13 +7,54 @@ import (
 	"maps"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/yeo/ec2shop/finder/common"
 )
 
-var (
-	gpuDetail map[string]*GPUInfo
-)
+// IndexedGPUFile is written next to the price files by the indexer
+const IndexedGPUFile = "gpu.json"
+
+var gpuDetail atomic.Pointer[map[string]*GPUInfo]
+
+func gpuFor(instanceType string) (*GPUInfo, bool) {
+	all := gpuDetail.Load()
+	if all == nil {
+		return nil, false
+	}
+	gpu, ok := (*all)[instanceType]
+	return gpu, ok
+}
+
+// LoadGPU loads what the indexer found, then the curated file on top of it. The
+// curated one has model names, and is right where AWS isn't: p5en is published
+// with the memory of a single GPU.
+func LoadGPU() {
+	merged := make(map[string]*GPUInfo)
+	indexed, _ := LoadGPUInfo("./data/ec2/" + IndexedGPUFile)
+	maps.Copy(merged, indexed)
+
+	curated, err := LoadGPUInfo("./data/gpu/gpu.json")
+	if err != nil {
+		fmt.Println("cannot load curated gpu data", err)
+	}
+	maps.Copy(merged, curated)
+
+	// AWS doesn't publish the model, but a family shares the same one
+	types := make(map[string]string)
+	for id, gpu := range curated {
+		family, _, _ := strings.Cut(id, ".")
+		types[family] = gpu.Type
+	}
+	for id, gpu := range merged {
+		if gpu.Type == "" {
+			family, _, _ := strings.Cut(id, ".")
+			gpu.Type = types[family]
+		}
+	}
+
+	gpuDetail.Store(&merged)
+}
 
 func LoadPriceForType(r, generation string) map[string]*Price {
 	filename := "./data/ec2/" + r + "-" + generation + ".json"
@@ -44,7 +85,6 @@ func LoadPriceForType(r, generation string) map[string]*Price {
 }
 
 func Discover(r string) map[string]*Price {
-	gpuDetail, _ = LoadGPUInfo("./data/gpu/gpu.json")
 	regionalPrice := make(map[string]*Price)
 	// build up a base array with server spec and on-demand price
 	// this map hold all kind of servers including previous gen
@@ -91,10 +131,11 @@ func Discover(r string) map[string]*Price {
 }
 
 type GPUInfo struct {
-	Core    int    `json:"core"`
-	Type    string `json:"type"`
-	Mem     int    `json:"mem"`
-	MemUnit string `json:"mem_unit"`
+	// Core can be a fraction, g6f.large has 1/8 of a GPU
+	Core    float64 `json:"core"`
+	Type    string  `json:"type"`
+	Mem     int     `json:"mem"`
+	MemUnit string  `json:"mem_unit"`
 }
 
 func LoadGPUInfo(filename string) (map[string]*GPUInfo, error) {

@@ -40,7 +40,7 @@ func (p SearchResult) RenderJSON(c echo.Context) error {
 	}
 
 	for i, v := range p {
-		gpu, _ := gpuDetail[v.Attribute.InstanceType]
+		gpu, _ := gpuFor(v.Attribute.InstanceType)
 
 		formattedResp.Prices[i] = &FriendlyPrice{
 			InstanceType:               v.Attribute.InstanceType,

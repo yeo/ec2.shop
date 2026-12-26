@@ -184,6 +184,34 @@ The app is designed for simplicity with no custom build and zero dependencies on
 make run
 ```
 
+## New instance types
+
+The server can keep EC2 data up to date on its own. Set `INDEX_INTERVAL` and it
+downloads all regions, instance types, prices and GPU specs from AWS at startup and
+then on every interval, without a restart:
+
+```
+INDEX_INTERVAL=24h make run
+```
+
+To refresh the data in `data/ec2` once, use `make index`. Other services are still
+refreshed with the scripts in `data/`.
+
+# Deployment
+
+`compose.prod.yaml` runs the app on a docker host, with the indexer enabled. To
+deploy your working tree to a server over ssh:
+
+```
+cp local.mk.example local.mk # then set your server and path
+make deploy
+```
+
+This syncs the files, builds the image on the server, then starts it.
+
+It listens on `127.0.0.1:6001`, put your reverse proxy in front of it. See the top
+of the file for the available settings.
+
 # Credit
 
 ## Spot saving and spot reclaim
