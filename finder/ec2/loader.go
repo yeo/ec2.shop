@@ -66,22 +66,34 @@ func LoadPriceForType(r, generation string) map[string]*Price {
 	itemPrices := make(map[string]*Price)
 	// return price data is a 2 nested map like this
 	for _, regionalPriceItems := range priceList.Regions {
-		for item, priceItem := range regionalPriceItems {
-			priceItem.Build()
-
-			serverTypeParts := strings.Split(item, " ")
-			price := &Price{
-				ID:        fmt.Sprintf("%s.%s", serverTypeParts[0], serverTypeParts[1]),
-				Attribute: priceItem,
-			}
-
-			price.Price, _ = strconv.ParseFloat(priceItem.Price, 64)
-
-			itemPrices[price.ID] = price
-		}
+		maps.Copy(itemPrices, pricesByType(regionalPriceItems))
 	}
 
 	return itemPrices
+}
+
+// pricesByType indexes prices by instance type. The key AWS uses is not
+// reliable: the same price is listed under both "r7g metal ..." and an opaque
+// rate code.
+func pricesByType(items common.PriceMap) map[string]*Price {
+	prices := make(map[string]*Price)
+	for key, item := range items {
+		if item == nil || item.InstanceType == "" {
+			fmt.Println("skip price without instance type", key)
+			continue
+		}
+		item.Build()
+
+		price := &Price{
+			ID:        item.InstanceType,
+			Attribute: item,
+		}
+		price.Price, _ = strconv.ParseFloat(item.Price, 64)
+
+		prices[price.ID] = price
+	}
+
+	return prices
 }
 
 func Discover(r string) map[string]*Price {
